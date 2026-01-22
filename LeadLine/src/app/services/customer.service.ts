@@ -11,20 +11,34 @@ export interface ContactPerson {
     email: string;
 }
 
+export interface AuditLogEntry {
+    action: 'create' | 'update' | 'delete';
+    userId: string;
+    timestamp: string;
+    details?: string;
+    createdBy: string;
+}
+
 export interface Customer {
-    id?: string;
+    _id: string;  // IMPORTANT: MongoDB ID
+
     companyName: string;
+    location: string;
+    industry: 'Automobile' | 'Healthcare' | 'Manufacturing' | 'Logistics' | 'Education';
+    website?: string;
+    customerPotential?: string;
+    stage: string;
+    additionalNotes: string;
+
     contactPerson1: ContactPerson;
     contactPerson2?: ContactPerson;
     contactPerson3?: ContactPerson;
-    location: string;
-    industry: 'Automobile' | 'Healthcare' | 'Manufacturing' | 'Logistics' | 'Education';
-    website: string;
-    customerPotential?: string;
-    stage?: 'In Progress' | 'Demo Scheduled' | 'Negotiation' | 'Closed Won' | 'Closed Lost' | 'Deferred';
-    additionalNotes?: string;
-    comments: { userId: string, timestamp: string, text: string }[];
-    auditLog: { action: 'create' | 'update', userId: string, timestamp: string, details: string }[];
+
+    auditLog?: AuditLogEntry[];
+
+    createdBy?: string;
+    createdAt?: string;
+    updatedAt?: string;
 }
 
 @Injectable({
@@ -37,9 +51,9 @@ export class CustomerService {
         return this.http.get<Customer[]>(`${environment.apiUrl}/customers`);
     }
 
-    getCustomer(id: string): Observable<Customer> {
-        return this.http.get<Customer>(`${environment.apiUrl}/customers/${id}`);
-    }
+   getCustomer(id: string): Observable<Customer> {
+  return this.http.get<Customer>(`${environment.apiUrl}/customers/${id}`);
+}
 
     addCustomer(customer: Omit<Customer, 'id' | 'auditLog'>, userId: string): Observable<Customer> {
         const newCustomer = {
@@ -54,33 +68,24 @@ export class CustomerService {
         return this.http.post<Customer>(`${environment.apiUrl}/customers`, newCustomer);
     }
 
-    updateCustomer(id: string, data: Partial<Customer>, userId: string): Observable<Customer> {
-        const updateData = {
-            ...data,
-            auditLog: [
-                ...(data.auditLog || []),
-                {
-                    action: 'update' as const,
-                    userId,
-                    timestamp: new Date().toISOString(),
-                    details: 'Customer updated'
-                }
-            ]
-        };
-        return this.http.put<Customer>(`${environment.apiUrl}/customers/${id}`, updateData);
-    }
+   updateCustomer(id: string, data: Partial<Customer>): Observable<Customer> {
+    return this.http.put<Customer>(
+        `${environment.apiUrl}/customers/${id}`,
+        data
+    );
+}
 
     checkDuplicate(companyName: string, email: string, excludeId?: string): Observable<{ isDuplicate: boolean, message?: string }> {
         return this.getCustomers().pipe(
             map(customers => {
                 const nameExists = customers.some(c =>
-                    c.companyName.toLowerCase() === companyName.toLowerCase() && c.id !== excludeId
+                    c.companyName.toLowerCase() === companyName.toLowerCase() && c._id !== excludeId
                 );
                 if (nameExists) return { isDuplicate: true, message: 'Company name already exists' };
 
                 if (email) {
                     const emailExists = customers.some(c =>
-                        (c.id !== excludeId) && (
+                        (c._id !== excludeId) && (
                             c.contactPerson1.email.toLowerCase() === email.toLowerCase() ||
                             c.contactPerson2?.email?.toLowerCase() === email.toLowerCase() ||
                             c.contactPerson3?.email?.toLowerCase() === email.toLowerCase()

@@ -46,7 +46,7 @@ export class CallTrackerComponent implements OnInit {
   ngOnInit() {
     const currentUser = this.authService.currentUser;
     if (currentUser) {
-      this.recentCalls$ = this.callLogService.getCallsByUser(currentUser.id);
+      this.recentCalls$ = this.callLogService.getCallsByUser(currentUser._id);
     }
 
     // Load customers for lookup
@@ -63,7 +63,7 @@ export class CallTrackerComponent implements OnInit {
   }
 
   getCustomerName(customerId: string): string {
-    const customer = this.customers.find(c => c.id === customerId);
+    const customer = this.customers.find(c => c._id === customerId);
     return customer ? customer.companyName : 'Unknown Customer';
   }
 
@@ -86,7 +86,7 @@ export class CallTrackerComponent implements OnInit {
   selectCustomer(customer: Customer) {
     this.selectedCustomer = customer;
     this.customerSearchTerm = customer.companyName;
-    this.callForm.patchValue({ customerId: customer.id });
+    this.callForm.patchValue({ customerId: customer._id });
     this.showDropdown = false;
   }
 
@@ -154,7 +154,7 @@ export class CallTrackerComponent implements OnInit {
   private saveCallLog(currentUser: any) {
     const callData = {
       ...this.callForm.value,
-      userId: currentUser.id,
+      userId: currentUser._id,
       date: new Date().toISOString()
     };
 
@@ -188,7 +188,7 @@ export class CallTrackerComponent implements OnInit {
             stage: newStage
           };
 
-          this.customerService.updateCustomer(customerId, updateData, currentUser.id).subscribe({
+          this.customerService.updateCustomer(customerId, updateData).subscribe({
             next: () => {
               console.log('Customer stage updated to:', newStage);
             },
@@ -207,7 +207,7 @@ export class CallTrackerComponent implements OnInit {
 
         // Refresh recent calls
         if (currentUser) {
-          this.recentCalls$ = this.callLogService.getCallsByUser(currentUser.id);
+          this.recentCalls$ = this.callLogService.getCallsByUser(currentUser._id);
         }
       },
       error: (error) => {

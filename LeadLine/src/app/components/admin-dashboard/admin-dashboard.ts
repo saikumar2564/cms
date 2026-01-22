@@ -65,217 +65,239 @@ export class AdminDashboardComponent implements OnInit {
   growthTimeRange: 'last30' | 'last90' | 'all' = 'last90';
   filteredGrowth: CustomerGrowth[] = [];
 
-  ngOnInit() {
-    const customers$ = this.customerService.getCustomers();
-    const allCalls$ = this.callLogService.getCallsByUser(''); // Get all calls
-    const users$ = this.userService.getAllUsers();
+ ngOnInit() {
+  const currentUser = this.userService.getLoggedInUser();
+  console.log("👉 Current User from UserService:", currentUser);
+  const userId = currentUser?._id; 
 
-    // Overall metrics
-    this.totalCustomers$ = customers$.pipe(map(customers => customers.length));
+  if (!userId) {
+    console.error(" No logged in user found. Cannot load dashboard.");
+    return;
+  }
 
-    this.totalCalls$ = allCalls$.pipe(map(calls => calls.length));
+  console.log("👉 Logged in UserId being used:", userId);
 
-    this.totalDemos$ = allCalls$.pipe(
-      map(calls => calls.filter(c => c.status === 'Demo Scheduled').length)
-    );
+  const customers$ = this.customerService.getCustomers();
+  const allCalls$ = this.callLogService.getCallsByUser(userId);
+  const users$ = this.userService.getAllUsers();
 
-    this.overallConversionRate$ = combineLatest([this.totalCalls$, this.totalDemos$]).pipe(
-      map(([total, demos]) => total > 0 ? Math.round((demos / total) * 100 * 10) / 10 : 0)
-    );
+  this.totalCustomers$ = customers$.pipe(map(c => c.length));
 
-    this.activeLeads$ = customers$.pipe(
-      map(customers => customers.filter(c =>
-        c.stage === 'In Progress' || c.stage === 'Demo Scheduled' || c.stage === 'Negotiation'
-      ).length)
-    );
+  this.totalCalls$ = allCalls$.pipe(map(c => c.length));
 
-    this.closedWon$ = customers$.pipe(
-      map(customers => customers.filter(c => c.stage === 'Closed Won').length)
-    );
+  this.totalDemos$ = allCalls$.pipe(
+    map(c => c.filter(x => x.status === 'Demo Scheduled').length)
+  );
 
-    // Industry metrics
-    this.industryMetrics$ = combineLatest([allCalls$, customers$]).pipe(
-      map(([calls, customers]) => {
-        const metrics: Record<string, IndustryMetrics> = {};
+  this.overallConversionRate$ = combineLatest([
+    this.totalCalls$,
+    this.totalDemos$
+  ]).pipe(
+    map(([total, demos]) =>
+      total > 0 ? Math.round((demos / total) * 100 * 10) / 10 : 0
+    )
+  );
 
-        // Initialize with all industries
-        customers.forEach(customer => {
-          const industry = customer.industry || 'Unknown';
-          if (!metrics[industry]) {
-            metrics[industry] = {
-              name: industry,
-              totalCalls: 0,
-              demos: 0,
-              conversionRate: 0,
-              activeLeads: 0
-            };
-          }
+  this.activeLeads$ = customers$.pipe(
+    map(c =>
+      c.filter(x =>
+        x.stage === 'In Progress' ||
+        x.stage === 'Demo Scheduled' ||
+        x.stage === 'Negotiation'
+      ).length
+    )
+  );
 
-          if (customer.stage === 'In Progress' || customer.stage === 'Demo Scheduled' || customer.stage === 'Negotiation') {
-            metrics[industry].activeLeads++;
-          }
-        });
+  this.closedWon$ = customers$.pipe(
+    map(c => c.filter(x => x.stage === 'Closed Won').length)
+  );
 
-        // Add call data
-        calls.forEach(call => {
-          const customer = customers.find(c => c.id === call.customerId);
-          if (customer) {
-            const industry = customer.industry || 'Unknown';
-            metrics[industry].totalCalls++;
-            if (call.status === 'Demo Scheduled') {
-              metrics[industry].demos++;
-            }
-          }
-        });
+  this.industryMetrics$ = combineLatest([allCalls$, customers$]).pipe(
+    map(([calls, customers]) => {
+      const metrics: Record<string, IndustryMetrics> = {};
 
-        // Calculate conversion rates
-        Object.values(metrics).forEach(metric => {
-          metric.conversionRate = metric.totalCalls > 0
-            ? Math.round((metric.demos / metric.totalCalls) * 100 * 10) / 10
-            : 0;
-        });
-
-        return Object.values(metrics).sort((a, b) => b.totalCalls - a.totalCalls);
-      })
-    );
-
-    // Stage distribution
-    this.stageDistribution$ = customers$.pipe(
-      map(customers => {
-        const total = customers.length;
-        const stages: Record<string, number> = {};
-
-        customers.forEach(customer => {
-          const stage = customer.stage || 'In Progress';
-          stages[stage] = (stages[stage] || 0) + 1;
-        });
-
-        return Object.entries(stages)
-          .map(([stage, count]) => ({
-            stage,
-            count,
-            percentage: total > 0 ? Math.round((count / total) * 100) : 0
-          }))
-          .sort((a, b) => b.count - a.count);
-      })
-    );
-
-    // User performance
-    this.userPerformance$ = combineLatest([allCalls$, users$]).pipe(
-      map(([calls, users]) => {
-        const performance: Record<string, UserPerformance> = {};
-
-        users.forEach(user => {
-          performance[user.id] = {
-            userName: user.displayName,
+      customers.forEach(customer => {
+        const industry = customer.industry || 'Unknown';
+        if (!metrics[industry]) {
+          metrics[industry] = {
+            name: industry,
             totalCalls: 0,
             demos: 0,
-            conversionRate: 0
+            conversionRate: 0,
+            activeLeads: 0
           };
-        });
-
-        calls.forEach(call => {
-          if (performance[call.userId]) {
-            performance[call.userId].totalCalls++;
-            if (call.status === 'Demo Scheduled') {
-              performance[call.userId].demos++;
-            }
-          }
-        });
-
-        Object.values(performance).forEach(perf => {
-          perf.conversionRate = perf.totalCalls > 0
-            ? Math.round((perf.demos / perf.totalCalls) * 100 * 10) / 10
-            : 0;
-        });
-
-        return Object.values(performance)
-          .filter(p => p.totalCalls > 0)
-          .sort((a, b) => b.totalCalls - a.totalCalls);
-      })
-    );
-
-    // Customer growth over time (week by week)
-    this.customerGrowth$ = customers$.pipe(
-      map(customers => {
-        const weeklyData: Record<string, number> = {};
-
-        customers.forEach(customer => {
-          const createLog = customer.auditLog?.find(log => log.action === 'create');
-          if (createLog) {
-            const date = new Date(createLog.timestamp);
-
-            if (this.growthViewType === 'week') {
-              // Get week start (Monday)
-              const dayOfWeek = date.getDay();
-              const diff = date.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1);
-              const weekStart = new Date(date.setDate(diff));
-              weekStart.setHours(0, 0, 0, 0);
-
-              const weekKey = weekStart.toISOString().split('T')[0];
-              weeklyData[weekKey] = (weeklyData[weekKey] || 0) + 1;
-            } else {
-              // Monthly grouping
-              const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-              weeklyData[monthKey] = (weeklyData[monthKey] || 0) + 1;
-            }
-          }
-        });
-
-        const sortedKeys = Object.keys(weeklyData).sort();
-        let cumulative = 0;
-
-        const allData = sortedKeys.map(key => {
-          cumulative += weeklyData[key];
-          let period: string;
-
-          if (this.growthViewType === 'week') {
-            const date = new Date(key);
-            const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-            period = `${monthNames[date.getMonth()]} ${date.getDate()}`;
-          } else {
-            const [year, monthNum] = key.split('-');
-            const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-            period = `${monthNames[parseInt(monthNum) - 1]} ${year}`;
-          }
-
-          return {
-            period,
-            count: weeklyData[key],
-            cumulative,
-            dateKey: key
-          };
-        });
-
-        // Apply time range filter
-        const now = new Date();
-        let filteredData = allData;
-
-        if (this.growthTimeRange === 'last30') {
-          const cutoff = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-          filteredData = allData.filter(d => new Date(d.dateKey) >= cutoff);
-        } else if (this.growthTimeRange === 'last90') {
-          const cutoff = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
-          filteredData = allData.filter(d => new Date(d.dateKey) >= cutoff);
         }
 
-        this.maxCumulative = cumulative > 0 ? cumulative : 1;
-        this.filteredGrowth = filteredData;
+        if (
+          customer.stage === 'In Progress' ||
+          customer.stage === 'Demo Scheduled' ||
+          customer.stage === 'Negotiation'
+        ) {
+          metrics[industry].activeLeads++;
+        }
+      });
 
-        return filteredData;
-      })
-    );
-  }
+      calls.forEach(call => {
+        const customer = customers.find(c => c._id === call.customerId);
+        if (customer) {
+          const industry = customer.industry || 'Unknown';
+          metrics[industry].totalCalls++;
+          if (call.status === 'Demo Scheduled') {
+            metrics[industry].demos++;
+          }
+        }
+      });
+
+      Object.values(metrics).forEach(metric => {
+        metric.conversionRate =
+          metric.totalCalls > 0
+            ? Math.round((metric.demos / metric.totalCalls) * 100 * 10) / 10
+            : 0;
+      });
+
+      return Object.values(metrics).sort((a, b) => b.totalCalls - a.totalCalls);
+    })
+  );
+
+  // ========== STAGE DISTRIBUTION ==========
+  this.stageDistribution$ = customers$.pipe(
+    map(customers => {
+      const total = customers.length;
+      const stages: Record<string, number> = {};
+
+      customers.forEach(customer => {
+        const stage = customer.stage || 'In Progress';
+        stages[stage] = (stages[stage] || 0) + 1;
+      });
+
+      return Object.entries(stages)
+        .map(([stage, count]) => ({
+          stage,
+          count,
+          percentage:
+            total > 0 ? Math.round((count / total) * 100) : 0
+        }))
+        .sort((a, b) => b.count - a.count);
+    })
+  );
+
+
+  // ========== CUSTOMER GROWTH (RESTORED FULLY) ==========
+  this.customerGrowth$ = customers$.pipe(
+    map(customers => {
+      const growthData: Record<string, number> = {};
+
+      customers.forEach(customer => {
+        const createLog = customer.auditLog?.find(log => log.action === 'create');
+        if (!createLog) return;
+
+        const date = new Date(createLog.timestamp);
+        let key: string;
+
+        if (this.growthViewType === 'week') {
+          const dayOfWeek = date.getDay();
+          const diff = date.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1);
+          const weekStart = new Date(date);
+          weekStart.setDate(diff);
+          weekStart.setHours(0, 0, 0, 0);
+
+          key = weekStart.toISOString().split("T")[0];
+        } else {
+          key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+        }
+
+        growthData[key] = (growthData[key] || 0) + 1;
+      });
+
+      const sortedKeys = Object.keys(growthData).sort();
+      let cumulative = 0;
+
+      const chartData = sortedKeys.map(key => {
+        cumulative += growthData[key];
+
+        let period: string;
+        const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+        if (this.growthViewType === 'week') {
+          const d = new Date(key);
+          period = `${months[d.getMonth()]} ${d.getDate()}`;
+        } else {
+          const [year, month] = key.split("-");
+          period = `${months[parseInt(month) - 1]} ${year}`;
+        }
+
+        return {
+          period,
+          count: growthData[key],
+          cumulative,
+          dateKey: key
+        };
+      });
+
+      const now = new Date();
+      let filtered = chartData;
+
+      if (this.growthTimeRange === 'last30') {
+        const cutoff = new Date(now.getTime() - 30 * 86400 * 1000);
+        filtered = chartData.filter(item => new Date(item.dateKey) >= cutoff);
+      }
+      if (this.growthTimeRange === 'last90') {
+        const cutoff = new Date(now.getTime() - 90 * 86400 * 1000);
+        filtered = chartData.filter(item => new Date(item.dateKey) >= cutoff);
+      }
+
+      this.maxCumulative = cumulative || 1;
+      this.filteredGrowth = filtered;
+
+      return filtered;
+    })
+  );
+
+
+  this.userPerformance$ = combineLatest([allCalls$, users$]).pipe(
+    map(([calls, users]) => {
+      const performance: Record<string, UserPerformance> = {};
+
+      users.forEach(user => {
+        performance[user._id] = {
+          userName: user.displayName,
+          totalCalls: 0,
+          demos: 0,
+          conversionRate: 0
+        };
+      });
+
+      calls.forEach(call => {
+        if (performance[call.userId]) {
+          performance[call.userId].totalCalls++;
+          if (call.status === 'Demo Scheduled') {
+            performance[call.userId].demos++;
+          }
+        }
+      });
+
+      Object.values(performance).forEach(perf => {
+        perf.conversionRate =
+          perf.totalCalls > 0
+            ? Math.round((perf.demos / perf.totalCalls) * 100 * 10) / 10
+            : 0;
+      });
+
+      return Object.values(performance)
+        .filter(p => p.totalCalls > 0)
+        .sort((a, b) => b.totalCalls - a.totalCalls);
+    })
+  );
+}
+
 
   onGrowthViewChange(viewType: 'week' | 'month') {
     this.growthViewType = viewType;
-    // Trigger recalculation
     this.ngOnInit();
   }
 
   onTimeRangeChange(range: 'last30' | 'last90' | 'all') {
     this.growthTimeRange = range;
-    // Trigger recalculation
     this.ngOnInit();
   }
 

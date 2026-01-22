@@ -130,8 +130,8 @@ export class CustomerListComponent implements OnInit {
     this.activeTab = 'profile';
 
     // Get total attempts for this customer
-    if (customer.id) {
-      this.callLogService.getCallsForCustomer(customer.id).subscribe(calls => {
+    if (customer._id) {
+      this.callLogService.getCallsForCustomer(customer._id).subscribe(calls => {
         this.totalAttempts = calls.length;
       });
     }

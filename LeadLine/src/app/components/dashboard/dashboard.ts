@@ -8,7 +8,7 @@ import { AdminDashboardComponent } from '../admin-dashboard/admin-dashboard';
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, RouterLink, UserDashboardComponent, AdminDashboardComponent],
+  imports: [CommonModule, UserDashboardComponent, AdminDashboardComponent],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.css',
 })

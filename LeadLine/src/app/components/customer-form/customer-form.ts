@@ -69,28 +69,58 @@ export class CustomerFormComponent implements OnInit {
     if (this.customerId) {
       this.isEditMode = true;
       this.customerService.getCustomer(this.customerId).subscribe({
-        next: (customer) => {
-          // Clear default contact
+        next: (customer: Customer) => {
           this.contacts.clear();
 
-          // Add contacts from customer data
           if (customer.contactPerson1) {
-            this.contacts.push(this.fb.group(customer.contactPerson1));
-          }
-          if (customer.contactPerson2 && customer.contactPerson2.name) {
-            this.contacts.push(this.fb.group(customer.contactPerson2));
-          }
-          if (customer.contactPerson3 && customer.contactPerson3.name) {
-            this.contacts.push(this.fb.group(customer.contactPerson3));
+            this.contacts.push(
+              this.fb.group({
+                name: customer.contactPerson1.name || '',
+                designation: customer.contactPerson1.designation || '',
+                mobile: customer.contactPerson1.mobile || '',
+                email: customer.contactPerson1.email || ''
+              })
+            );
           }
 
-          // Patch other fields
+          if (
+            customer.contactPerson2 &&
+            (customer.contactPerson2.name || customer.contactPerson2.email)
+          ) {
+            this.contacts.push(
+              this.fb.group({
+                name: customer.contactPerson2.name || '',
+                designation: customer.contactPerson2.designation || '',
+                mobile: customer.contactPerson2.mobile || '',
+                email: customer.contactPerson2.email || ''
+              })
+            );
+          }
+
+          if (
+            customer.contactPerson3 &&
+            (customer.contactPerson3.name || customer.contactPerson3.email)
+          ) {
+            this.contacts.push(
+              this.fb.group({
+                name: customer.contactPerson3.name || '',
+                designation: customer.contactPerson3.designation || '',
+                mobile: customer.contactPerson3.mobile || '',
+                email: customer.contactPerson3.email || ''
+              })
+            );
+          }
+
+          if (this.contacts.length === 0) {
+            this.contacts.push(this.createContactFormGroup());
+          }
+
           this.customerForm.patchValue({
             companyName: customer.companyName,
             location: customer.location,
             industry: customer.industry,
-            website: customer.website,
-            customerPotential: customer.customerPotential,
+            website: customer.website || '',
+            customerPotential: customer.customerPotential || '',
             stage: customer.stage || 'In Progress',
             additionalNotes: customer.additionalNotes || ''
           });
@@ -131,7 +161,7 @@ export class CustomerFormComponent implements OnInit {
         }
 
         // Proceed with save if no duplicate
-        this.saveCustomer(formValue, currentUser.id);
+        this.saveCustomer(formValue, currentUser._id);
       },
       error: (error) => {
         console.error('Error checking duplicates', error);
@@ -155,9 +185,8 @@ export class CustomerFormComponent implements OnInit {
       contactPerson2: formValue.contacts[1] || { name: '', designation: '', mobile: '', email: '' },
       contactPerson3: formValue.contacts[2] || { name: '', designation: '', mobile: '', email: '' }
     };
-
     if (this.isEditMode && this.customerId) {
-      this.customerService.updateCustomer(this.customerId, customerData, userId).subscribe({
+      this.customerService.updateCustomer(this.customerId, customerData).subscribe({
         next: () => {
           this.toastService.success('Customer updated successfully');
           this.router.navigate(['/customers']);

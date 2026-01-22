@@ -5,7 +5,7 @@ import { BehaviorSubject, Observable, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
 
 export interface User {
-    id: string;
+    _id: string;
     email: string;
     displayName: string;
     role: 'admin' | 'user';

@@ -27,7 +27,7 @@ export class UserDashboardComponent implements OnInit {
   ngOnInit() {
     const currentUser = this.authService.currentUser;
     if (currentUser) {
-      const calls$ = this.callLogService.getCallsByUser(currentUser.id);
+      const calls$ = this.callLogService.getCallsByUser(currentUser._id);
 
       this.totalCalls$ = calls$.pipe(map(calls => calls.length));
       this.demosScheduled$ = calls$.pipe(map(calls => calls.filter(c => c.status === 'Demo Scheduled').length));
@@ -52,7 +52,7 @@ export class UserDashboardComponent implements OnInit {
           const stats: Record<string, { total: number, demos: number }> = {};
 
           calls.forEach(call => {
-            const customer = customers.find(c => c.id === call.customerId);
+            const customer = customers.find(c => c._id === call.customerId);
             if (customer) {
               const industry = customer.industry || 'Unknown';
               if (!stats[industry]) stats[industry] = { total: 0, demos: 0 };

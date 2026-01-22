@@ -67,7 +67,7 @@
                         <circle cx="12" cy="12" r="3"></circle>
                     </svg>
                 </button>
-                <a [routerLink]="['/customers', customer.id]" class="btn-icon" title="Edit">
+                <a [routerLink]="['/customers', customer._id]" class="btn-icon" title="Edit">
                     <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
                         stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
@@ -171,7 +171,7 @@
                     </div>
                 </div>
 
-                <div class="contact-section" *ngIf="selectedCustomer.contactPerson1?.name">
+                <div class="contact-section" *ngIf="selectedCustomer.contactPerson1.name">
                     <h3>Primary Contact</h3>
                     <div class="contact-card">
                         <div class="contact-avatar">{{ selectedCustomer.contactPerson1.name.charAt(0) }}</div>
@@ -188,7 +188,7 @@
                     </div>
                 </div>
 
-                <a [routerLink]="['/customers', selectedCustomer.id]" class="btn btn-primary" (click)="closeModal()">
+                <a [routerLink]="['/customers', selectedCustomer._id]" class="btn btn-primary" (click)="closeModal()">
                     Edit Details
                 </a>
             </div>
@@ -214,6 +214,7 @@
                         <div class="audit-details">
                             <div class="audit-action">{{ log.action === 'create' ? 'Created' : 'Updated' }}</div>
                             <div class="audit-description">{{ log.details }}</div>
+                            <div class="audit-description">{{ log.createdBy }}</div>
                             <div class="audit-time">{{ log.timestamp | date:'medium' }}</div>
                         </div>
                     </div>
